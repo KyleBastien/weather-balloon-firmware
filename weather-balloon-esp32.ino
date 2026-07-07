@@ -15,10 +15,13 @@ const unsigned long LOG_INTERVAL_MS = 5000; // 5 seconds
 const unsigned long GPS_FRESHNESS_MS = 15000;
 const unsigned long GPS_WARMUP_MS = 2000;
 const int LED_PIN = 13;
-const int RELAY_PIN = A2;
+// RELAY_PIN drives the cutdown. On the Arduino Nano ESP32 (real target), D2 maps
+// to GPIO5, which is NOT an ESP32-S3 strapping pin (unlike A2 -> GPIO3). Keep an
+// external pulldown on the relay input so it cannot glitch active during
+// power-up/reset.
+const int RELAY_PIN = D2;
 const int RELAY_ACTIVE_STATE = HIGH;
 const int RELAY_INACTIVE_STATE = LOW;
-#define SEALEVELPRESSURE_HPA 1013.25
 
 constexpr bool CUTDOWN_MOCK_MODE_ENABLED = false;
 const float CUTDOWN_TRIGGER_ALTITUDE_M = 30000.0F;
@@ -68,6 +71,8 @@ TinyGPSCustom gpsHdopGpgga(gps, "GPGGA", 8);
 TinyGPSCustom gpsHdopGngga(gps, "GNGGA", 8);
 
 unsigned long lastLogTime = 0;
+unsigned long ledOffAtMs = 0;
+bool ledActive = false;
 bool rtcSynced = false;
 bool bmeAvailable = false;
 bool rtcAvailable = false;
@@ -552,11 +557,19 @@ void updateCutdownController(unsigned long nowMillis, const CutdownInput& input)
   }
 }
 
-// === LED blink on log ===
-void blinkLED(unsigned int duration = 100) {
+// === Non-blocking LED blink so GPS ingestion is not stalled during logging ===
+void startBlink(unsigned int duration = 100) {
   digitalWrite(LED_PIN, HIGH);
-  delay(duration);
-  digitalWrite(LED_PIN, LOW);
+  ledActive = true;
+  ledOffAtMs = millis() + duration;
+}
+
+void updateBlink(unsigned long nowMillis) {
+  // Signed comparison keeps this correct across millis() rollover.
+  if (ledActive && (long)(nowMillis - ledOffAtMs) >= 0) {
+    digitalWrite(LED_PIN, LOW);
+    ledActive = false;
+  }
 }
 
 // === Log to both OpenLog and Serial Monitor ===
@@ -594,7 +607,7 @@ void logCsvText(const char* value, bool lastField = false) {
   endCsvField(lastField);
 }
 
-void logCsvFloat(float value, uint8_t precision, bool lastField = false) {
+void logCsvReal(double value, uint8_t precision, bool lastField = false) {
   if (isnan(value)) {
     openLog.print("NA");
     Serial.print("NA");
@@ -605,15 +618,12 @@ void logCsvFloat(float value, uint8_t precision, bool lastField = false) {
   endCsvField(lastField);
 }
 
+void logCsvFloat(float value, uint8_t precision, bool lastField = false) {
+  logCsvReal(value, precision, lastField);
+}
+
 void logCsvDouble(double value, uint8_t precision, bool lastField = false) {
-  if (isnan(value)) {
-    openLog.print("NA");
-    Serial.print("NA");
-  } else {
-    openLog.print(value, precision);
-    Serial.print(value, precision);
-  }
-  endCsvField(lastField);
+  logCsvReal(value, precision, lastField);
 }
 
 void logCsvInt(int value, bool lastField = false) {
@@ -1008,14 +1018,17 @@ void setFlightState(FlightState newState,
 }
 
 void setup() {
+  // Drive the cutdown relay to its idle state first thing so the pin spends as
+  // little time as possible floating during boot (avoids an accidental fire).
+  pinMode(RELAY_PIN, OUTPUT);
+  setRelayState(false);
+
   Serial.begin(115200);
   gpsSerial.begin(9600, SERIAL_8N1, GPS_RX, GPS_TX);
   openLog.begin(9600, SERIAL_8N1, LOG_RX, LOG_TX);
 
   pinMode(LED_PIN, OUTPUT);
   digitalWrite(LED_PIN, LOW);
-  pinMode(RELAY_PIN, OUTPUT);
-  setRelayState(false);
 
   delay(2000); // Stabilization
 
@@ -1075,6 +1088,7 @@ void loop() {
   }
 
   unsigned long nowMillis = millis();
+  updateBlink(nowMillis);
   bool altitudeFresh = hasFreshAltitude();
   bool altitudeUpdated = gps.altitude.isUpdated();
   float gpsAltitude = altitudeFresh ? gps.altitude.meters() : NAN;
@@ -1215,16 +1229,20 @@ void loop() {
     }
 
     if (flightState == FLIGHT_ASCENT) {
-      bool descending = !isnan(ascentRate) &&
-                        ascentRate <= FLIGHT_DESCENT_TRIGGER_RATE_MPS &&
-                        maxAltitude >= FLIGHT_DESCENT_MIN_ALTITUDE_M;
-      if (descending) {
-        descentConfirmSamples++;
-        if (descentConfirmSamples >= FLIGHT_DESCENT_CONFIRM_COUNT) {
-          setFlightState(FLIGHT_DESCENT, nowMillis, flightAltitude, temperature);
+      // A momentary altitude gap (e.g. GPS<->BARO source flip) produces a NaN
+      // rate. Hold the descent-confirm counter in that case instead of zeroing
+      // it, so a brief data dropout does not delay burst/descent detection.
+      if (!isnan(ascentRate)) {
+        bool descending = ascentRate <= FLIGHT_DESCENT_TRIGGER_RATE_MPS &&
+                          maxAltitude >= FLIGHT_DESCENT_MIN_ALTITUDE_M;
+        if (descending) {
+          descentConfirmSamples++;
+          if (descentConfirmSamples >= FLIGHT_DESCENT_CONFIRM_COUNT) {
+            setFlightState(FLIGHT_DESCENT, nowMillis, flightAltitude, temperature);
+          }
+        } else {
+          descentConfirmSamples = 0;
         }
-      } else {
-        descentConfirmSamples = 0;
       }
     } else {
       descentConfirmSamples = 0;
@@ -1407,6 +1425,6 @@ void loop() {
     logCsvOptionalUnsignedLong(timeAgeMs, gps.date.isValid() && gps.time.isValid());
     logCsvOptionalUnsignedLong(satellitesAgeMs, gps.satellites.isValid());
     logCsvOptionalUnsignedLong(hdopAgeMs, hdopFresh, true);
-    blinkLED();
+    startBlink();
   }
 }

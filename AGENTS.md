@@ -41,15 +41,21 @@ Run validation from the repository root.
 
 ### Compile
 
+This is a sanity compile-check only. The deployed firmware is flashed from the
+Arduino IDE with the **Arduino Nano ESP32** board selected (no extra flags); on
+that board `D2` resolves to GPIO5. The `-DD2=2` flag below only exists to let the
+symbol resolve when compile-checking against the generic `esp32:esp32:esp32`
+target.
+
 ```powershell
-arduino-cli compile --fqbn esp32:esp32:esp32 --build-property compiler.cpp.extra_flags='-DA2=2' .
+arduino-cli compile --fqbn esp32:esp32:esp32 --build-property compiler.cpp.extra_flags='-DD2=2' .
 ```
 
 If `arduino-cli` is not on `PATH` in this Windows environment, use the bundled
 Arduino IDE executable:
 
 ```powershell
-& 'C:\Users\Kyle Bastien\AppData\Local\Programs\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe' compile --fqbn esp32:esp32:esp32 --build-property compiler.cpp.extra_flags='-DA2=2' .
+& 'C:\Users\Kyle Bastien\AppData\Local\Programs\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe' compile --fqbn esp32:esp32:esp32 --build-property compiler.cpp.extra_flags='-DD2=2' .
 ```
 
 ### Upload
@@ -57,7 +63,7 @@ Arduino IDE executable:
 Use a user-supplied COM port:
 
 ```powershell
-arduino-cli upload -p COM3 --fqbn esp32:esp32:esp32 --build-property compiler.cpp.extra_flags='-DA2=2' .
+arduino-cli upload -p COM3 --fqbn esp32:esp32:esp32 --build-property compiler.cpp.extra_flags='-DD2=2' .
 ```
 
 ## Architecture notes

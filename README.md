@@ -36,17 +36,23 @@ LICENSE                    MIT license
 
 ## Build
 
-From the repository root:
+The deployed firmware is flashed from the Arduino IDE with the **Arduino Nano
+ESP32** board selected (no extra flags). On that board `D2` (the cutdown relay
+pin) resolves to GPIO5.
+
+The command below is a sanity compile-check only. The `-DD2=2` flag exists just
+so the `D2` symbol resolves against the generic `esp32:esp32:esp32` target; it is
+not the deployment build. From the repository root:
 
 ```powershell
-arduino-cli compile --fqbn esp32:esp32:esp32 --build-property compiler.cpp.extra_flags='-DA2=2' .
+arduino-cli compile --fqbn esp32:esp32:esp32 --build-property compiler.cpp.extra_flags='-DD2=2' .
 ```
 
 If `arduino-cli` is not on `PATH`, this Windows setup can use the bundled
 Arduino IDE CLI:
 
 ```powershell
-& 'C:\Users\Kyle Bastien\AppData\Local\Programs\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe' compile --fqbn esp32:esp32:esp32 --build-property compiler.cpp.extra_flags='-DA2=2' .
+& 'C:\Users\Kyle Bastien\AppData\Local\Programs\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe' compile --fqbn esp32:esp32:esp32 --build-property compiler.cpp.extra_flags='-DD2=2' .
 ```
 
 ## Upload
@@ -54,7 +60,7 @@ Arduino IDE CLI:
 Use your board's COM port:
 
 ```powershell
-arduino-cli upload -p COM3 --fqbn esp32:esp32:esp32 --build-property compiler.cpp.extra_flags='-DA2=2' .
+arduino-cli upload -p COM3 --fqbn esp32:esp32:esp32 --build-property compiler.cpp.extra_flags='-DD2=2' .
 ```
 
 ## Runtime behavior
