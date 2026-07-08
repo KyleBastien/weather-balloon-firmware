@@ -2,8 +2,12 @@ name: Firmware Unit Tests
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
+
+concurrency:
+  group: firmware-tests-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   host-tests:
