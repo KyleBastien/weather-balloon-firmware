@@ -1,0 +1,51 @@
+name: Firmware Unit Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: firmware-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  host-tests:
+    name: Host unit tests + coverage gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++ cmake ninja-build gcovr
+
+      - name: Configure
+        run: >
+          cmake -S test -B test/build -G Ninja
+          -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
+
+      - name: Build
+        run: cmake --build test/build
+
+      - name: Run tests
+        run: ./test/build/wb_tests
+
+      - name: Coverage report + 80% gate
+        run: |
+          mkdir -p test/build/coverage
+          gcovr --root . --filter 'src/' \
+            --exclude-throw-branches \
+            --print-summary \
+            --xml-pretty --output test/build/coverage.xml \
+            --html-details test/build/coverage/index.html \
+            --fail-under-line 80
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: test/build/coverage/
