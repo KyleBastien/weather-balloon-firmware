@@ -8,8 +8,20 @@ hobby project.
 ## Project shape
 
 - Repository root is the Arduino sketch root.
-- Main firmware lives in `weather-balloon-esp32.ino`.
-- The sketch currently combines:
+- `weather-balloon-esp32.ino` is a thin entry point: its `setup()`/`loop()`
+  forward to `wbSetup()`/`wbLoop()` in `src/wb_main.cpp`.
+- The firmware logic is split into focused, host-testable modules under `src/`:
+  - `wb_state` — shared constants, enums, structs, globals, and state helpers
+  - `wb_geo` — great-circle math (haversine, bearing, destination projection)
+  - `wb_gps` — GPS freshness checks and fix-quality classification
+  - `wb_logging` — event logging and CSV field formatting
+  - `wb_wind` — ascent wind profiling and recovery prediction
+  - `wb_cutdown` — cutdown controller state machine
+  - `wb_flight` — flight-state selection and transitions
+  - `wb_main` — `setup()`/`loop()` orchestration
+- `test/` holds the GoogleTest host suite plus Arduino/sensor fakes in
+  `test/fakes/`. `tools/run-coverage.ps1` builds, tests, and reports coverage.
+- Together the modules provide:
   - ESP32 board support
   - GPS telemetry
   - BME280 environmental sensing
@@ -65,6 +77,38 @@ Use a user-supplied COM port:
 ```powershell
 arduino-cli upload -p COM3 --fqbn esp32:esp32:esp32 --build-property compiler.cpp.extra_flags='-DD2=2' .
 ```
+
+### Host unit tests and coverage
+
+The `src/` modules also compile on a host, where the Arduino core and sensor
+libraries are replaced by fakes in `test/fakes/`. Host tests use GoogleTest and
+coverage is measured with `gcovr` (a gcov front-end). The suite must keep **>=80%
+line coverage of the firmware** (`src/`, including the `setup()`/`loop()` glue);
+CI enforces this gate.
+
+Host tooling on this machine: `g++`, `cmake`, `ninja` (via `scoop`), and `gcovr`
+(via `uv`). If they are not on `PATH`, prepend the scoop/uv locations:
+
+```powershell
+$env:PATH = "$env:USERPROFILE\scoop\shims;$env:USERPROFILE\scoop\apps\gcc\current\bin;$env:USERPROFILE\.local\bin;$env:PATH"
+```
+
+Build, run tests, and enforce the coverage gate in one step:
+
+```powershell
+tools\run-coverage.ps1
+```
+
+Or run just the tests:
+
+```powershell
+cmake -S test -B test/build -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
+cmake --build test/build
+test\build\wb_tests.exe
+```
+
+When changing firmware behavior, add or update the corresponding module tests and
+re-run the coverage gate before concluding.
 
 ## Architecture notes
 

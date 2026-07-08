@@ -28,7 +28,19 @@ The main sketch lives in `weather-balloon-esp32.ino`.
 ## Repository layout
 
 ```text
-weather-balloon-esp32.ino  Main firmware sketch
+weather-balloon-esp32.ino  Thin sketch entry point (forwards to src/wb_main)
+src/                       Firmware logic, split into host-testable modules
+  wb_state.*                 Shared constants, enums, globals, state helpers
+  wb_geo.*                   Great-circle math (haversine, bearing, projection)
+  wb_gps.*                   GPS freshness checks + fix-quality classification
+  wb_logging.*               Event logging + CSV field formatting
+  wb_wind.*                  Ascent wind profiling + recovery prediction
+  wb_cutdown.*               Cutdown controller state machine
+  wb_flight.*                Flight-state selection and transitions
+  wb_main.*                  setup()/loop() orchestration (wbSetup/wbLoop)
+test/                      Host unit tests (GoogleTest) + Arduino/sensor fakes
+tools/run-coverage.ps1     Local build + test + coverage runner
+.github/workflows/         CI: host tests + 80% coverage gate
 AGENTS.md                  Contributor and agent guidance
 CLAUDE.md                  Symlink to AGENTS.md
 LICENSE                    MIT license
@@ -62,6 +74,37 @@ Use your board's COM port:
 ```powershell
 arduino-cli upload -p COM3 --fqbn esp32:esp32:esp32 --build-property compiler.cpp.extra_flags='-DD2=2' .
 ```
+
+## Tests and coverage
+
+The firmware logic lives in `src/` modules that compile both on-device and on a
+host machine, where the Arduino core and sensor libraries are replaced by fakes
+in `test/fakes/`. Host unit tests use GoogleTest and coverage is measured with
+gcov via `gcovr`. The suite targets **80% line coverage of the firmware**
+(including the `setup()`/`loop()` glue) and CI enforces that gate.
+
+Host requirements: `g++`, `cmake`, a CMake generator (`ninja` or make), and
+`gcovr`. On this Windows setup they come from `scoop` (`gcc`, `cmake`, `ninja`)
+and `uv`-installed `gcovr`.
+
+Run everything (build, test, coverage report, and the 80% gate) from the
+repository root:
+
+```powershell
+tools\run-coverage.ps1
+```
+
+The HTML report is written to `test/build/coverage/index.html`. To build and run
+the tests without coverage:
+
+```powershell
+cmake -S test -B test/build -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
+cmake --build test/build
+test\build\wb_tests.exe
+```
+
+CI runs the same suite on Ubuntu (see `.github/workflows/firmware-tests.yml`) and
+fails the build if line coverage drops below 80%.
 
 ## Runtime behavior
 

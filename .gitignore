@@ -5,6 +5,12 @@ build/
 *.hex
 *.map
 
+# Host unit-test build + coverage artifacts
+test/build/
+*.gcno
+*.gcda
+*.gcov
+
 # Arduino IDE metadata
 sketch.yaml
 
