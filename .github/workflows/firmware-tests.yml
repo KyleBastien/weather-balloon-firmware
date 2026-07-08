@@ -30,13 +30,14 @@ jobs:
         run: ./test/build/wb_tests
 
       - name: Coverage report + 80% gate
-        run: >
-          gcovr --root . --filter 'src/'
-          --exclude-throw-branches
-          --print-summary
-          --xml-pretty --output test/build/coverage.xml
-          --html-details test/build/coverage/index.html
-          --fail-under-line 80
+        run: |
+          mkdir -p test/build/coverage
+          gcovr --root . --filter 'src/' \
+            --exclude-throw-branches \
+            --print-summary \
+            --xml-pretty --output test/build/coverage.xml \
+            --html-details test/build/coverage/index.html \
+            --fail-under-line 80
 
       - name: Upload coverage report
         if: always()
