@@ -24,6 +24,10 @@ const unsigned long LOG_INTERVAL_MS = 5000; // 5 seconds
 const unsigned long GPS_FRESHNESS_MS = 15000;
 const unsigned long GPS_WARMUP_MS = 2000;
 const int LED_PIN = 13;
+const unsigned int LED_SINGLE_BLINK_ON_MS = 100;
+const unsigned int LED_GOOD_FIX_BLINK_COUNT = 3;
+const unsigned int LED_GOOD_FIX_BLINK_ON_MS = 60;
+const unsigned int LED_GOOD_FIX_BLINK_OFF_MS = 60;
 // RELAY_PIN drives the cutdown. On the Arduino Nano ESP32 (real target), D2 maps
 // to GPIO5, which is NOT an ESP32-S3 strapping pin (unlike A2 -> GPIO3). Keep an
 // external pulldown on the relay input so it cannot glitch active during
@@ -33,12 +37,12 @@ const int RELAY_ACTIVE_STATE = HIGH;
 const int RELAY_INACTIVE_STATE = LOW;
 
 constexpr bool CUTDOWN_MOCK_MODE_ENABLED = false;
-const float CUTDOWN_TRIGGER_ALTITUDE_M = 30000.0F;
+const float CUTDOWN_TRIGGER_ALTITUDE_M = 30480.0F; // 100,000 ft
 const float CUTDOWN_AIRBORNE_ALTITUDE_M = 250.0F;
 const int CUTDOWN_AIRBORNE_CONFIRM_COUNT = 3;
 const int CUTDOWN_BASELINE_SAMPLE_COUNT = 5;
 const float CUTDOWN_BASELINE_STABILITY_M = 25.0F;
-const unsigned long CUTDOWN_FALLBACK_MS = 12600000UL; // 3.5 hours
+const unsigned long CUTDOWN_FALLBACK_MS = 8100000UL; // 2 hours 15 minutes
 const unsigned long CUTDOWN_RELAY_ON_MS = 120000UL;   // 2 minutes
 const unsigned long CUTDOWN_MOCK_TRIGGER_DELAY_MS = 120000UL;
 const unsigned long CUTDOWN_MOCK_SAMPLE_INTERVAL_MS = LOG_INTERVAL_MS;
@@ -122,8 +126,12 @@ extern TinyGPSCustom gpsHdopGngga;
 
 // === Mutable globals ===
 extern unsigned long lastLogTime;
-extern unsigned long ledOffAtMs;
 extern bool ledActive;
+extern bool ledBlinkOnPhase;
+extern unsigned long ledPhaseEndsAtMs;
+extern unsigned int ledBlinkOnDurationMs;
+extern unsigned int ledBlinkOffDurationMs;
+extern unsigned int ledBlinkPulsesRemaining;
 extern bool rtcSynced;
 extern bool bmeAvailable;
 extern bool rtcAvailable;
@@ -187,7 +195,8 @@ extern WindLayerProfile ascentWindLayers[WIND_LAYER_COUNT];
 
 // === Shared state helpers ===
 void resetPositionHistory();
-void startBlink(unsigned int duration = 100);
+void startBlink(unsigned int duration = LED_SINGLE_BLINK_ON_MS);
+void startGoodFixBlink();
 void updateBlink(unsigned long nowMillis);
 
 #endif // WB_STATE_H

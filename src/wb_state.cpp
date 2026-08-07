@@ -13,8 +13,12 @@ TinyGPSCustom gpsHdopGngga(gps, "GNGGA", 8);
 
 // === Mutable globals ===
 unsigned long lastLogTime = 0;
-unsigned long ledOffAtMs = 0;
 bool ledActive = false;
+bool ledBlinkOnPhase = false;
+unsigned long ledPhaseEndsAtMs = 0;
+unsigned int ledBlinkOnDurationMs = 0;
+unsigned int ledBlinkOffDurationMs = 0;
+unsigned int ledBlinkPulsesRemaining = 0;
 bool rtcSynced = false;
 bool bmeAvailable = false;
 bool rtcAvailable = false;
@@ -76,6 +80,34 @@ unsigned long lastMockAltitudeSampleAt = 0;
 bool mockAltitudeSampleInitialized = false;
 WindLayerProfile ascentWindLayers[WIND_LAYER_COUNT];
 
+namespace {
+
+void setLedState(bool enabled) {
+  digitalWrite(LED_PIN, enabled ? HIGH : LOW);
+  ledBlinkOnPhase = enabled;
+}
+
+void startBlinkSequence(unsigned int pulseCount,
+                        unsigned int onDuration,
+                        unsigned int offDuration) {
+  if (pulseCount == 0) {
+    setLedState(false);
+    ledActive = false;
+    ledBlinkPulsesRemaining = 0;
+    ledPhaseEndsAtMs = 0;
+    return;
+  }
+
+  ledBlinkOnDurationMs = onDuration;
+  ledBlinkOffDurationMs = offDuration;
+  ledBlinkPulsesRemaining = pulseCount;
+  ledActive = true;
+  setLedState(true);
+  ledPhaseEndsAtMs = millis() + ledBlinkOnDurationMs;
+}
+
+} // namespace
+
 void resetPositionHistory() {
   positionIndex = 0;
   for (int i = 0; i < LANDING_CHECK_COUNT; i++) {
@@ -84,17 +116,38 @@ void resetPositionHistory() {
   }
 }
 
-// === Non-blocking LED blink so GPS ingestion is not stalled during logging ===
+// === Non-blocking LED sequencer so GPS ingestion is not stalled during logging ===
 void startBlink(unsigned int duration) {
-  digitalWrite(LED_PIN, HIGH);
-  ledActive = true;
-  ledOffAtMs = millis() + duration;
+  startBlinkSequence(1, duration, 0);
+}
+
+void startGoodFixBlink() {
+  startBlinkSequence(LED_GOOD_FIX_BLINK_COUNT,
+                     LED_GOOD_FIX_BLINK_ON_MS,
+                     LED_GOOD_FIX_BLINK_OFF_MS);
 }
 
 void updateBlink(unsigned long nowMillis) {
   // Signed comparison keeps this correct across millis() rollover.
-  if (ledActive && (long)(nowMillis - ledOffAtMs) >= 0) {
-    digitalWrite(LED_PIN, LOW);
-    ledActive = false;
+  if (!ledActive || (long)(nowMillis - ledPhaseEndsAtMs) < 0) {
+    return;
   }
+
+  if (ledBlinkOnPhase) {
+    if (ledBlinkPulsesRemaining > 0) {
+      ledBlinkPulsesRemaining--;
+    }
+
+    setLedState(false);
+    if (ledBlinkPulsesRemaining == 0) {
+      ledActive = false;
+      return;
+    }
+
+    ledPhaseEndsAtMs = nowMillis + ledBlinkOffDurationMs;
+    return;
+  }
+
+  setLedState(true);
+  ledPhaseEndsAtMs = nowMillis + ledBlinkOnDurationMs;
 }

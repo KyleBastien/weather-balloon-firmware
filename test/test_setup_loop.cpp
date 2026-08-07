@@ -22,6 +22,16 @@ void setGpsFix(double lat, double lon, float altM, bool altUpdated, int sats = 9
   gps.course.valid = true; gps.course.ageMs = 0; gps.course.deg_ = 45.0;
 }
 
+void setGpsFixQuality(int quality, float hdop) {
+  gpsFixQualityGpgga.valid = true;
+  gpsFixQualityGpgga.ageMs = 0;
+  gpsFixQualityGpgga.val = std::to_string(quality);
+
+  gpsHdopGpgga.valid = true;
+  gpsHdopGpgga.ageMs = 0;
+  gpsHdopGpgga.val = std::to_string(hdop);
+}
+
 void setBmeReading(float tempC, float humidity, float pressurePa) {
   bme.wbTemperature = tempC;
   bme.wbHumidity = humidity;
@@ -163,6 +173,80 @@ TEST_F(SetupLoopTest, GpsTimeSyncsRtcOnce) {
   wbLoop();
   EXPECT_GT(rtc.wbAdjustCount, adjustsAfterSetup);  // GPS time synced RTC
   EXPECT_TRUE(rtcSynced);
+}
+
+TEST_F(SetupLoopTest, NonGoodFixWriteKeepsSingleBlinkPattern) {
+  setBmeReading(15.0F, 50.0F, 101325.0F);
+  wbSetup();
+
+  wbFakeSetMillis(10000);
+  setGpsFix(45.0, -93.0, 100.0F, true, 9);
+  wbLoop();
+
+  EXPECT_TRUE(ledActive);
+  EXPECT_TRUE(ledBlinkOnPhase);
+  EXPECT_EQ(ledBlinkPulsesRemaining, 1u);
+  EXPECT_EQ(ledBlinkOnDurationMs, LED_SINGLE_BLINK_ON_MS);
+  EXPECT_EQ(g_fakePinState[LED_PIN], HIGH);
+
+  wbFakeAdvanceMillis(LED_SINGLE_BLINK_ON_MS);
+  updateBlink(millis());
+  EXPECT_FALSE(ledActive);
+  EXPECT_FALSE(ledBlinkOnPhase);
+  EXPECT_EQ(ledBlinkPulsesRemaining, 0u);
+  EXPECT_EQ(g_fakePinState[LED_PIN], LOW);
+}
+
+TEST_F(SetupLoopTest, GoodFixWriteUsesThreeQuickBlinks) {
+  setBmeReading(15.0F, 50.0F, 101325.0F);
+  wbSetup();
+
+  wbFakeSetMillis(10000);
+  setGpsFix(45.0, -93.0, 100.0F, true, 8);
+  setGpsFixQuality(1, 1.0F);
+  wbLoop();
+
+  EXPECT_TRUE(ledActive);
+  EXPECT_TRUE(ledBlinkOnPhase);
+  EXPECT_EQ(ledBlinkPulsesRemaining, LED_GOOD_FIX_BLINK_COUNT);
+  EXPECT_EQ(ledBlinkOnDurationMs, LED_GOOD_FIX_BLINK_ON_MS);
+  EXPECT_EQ(ledBlinkOffDurationMs, LED_GOOD_FIX_BLINK_OFF_MS);
+  EXPECT_EQ(g_fakePinState[LED_PIN], HIGH);
+
+  wbFakeAdvanceMillis(LED_GOOD_FIX_BLINK_ON_MS);
+  updateBlink(millis());
+  EXPECT_TRUE(ledActive);
+  EXPECT_FALSE(ledBlinkOnPhase);
+  EXPECT_EQ(ledBlinkPulsesRemaining, 2u);
+  EXPECT_EQ(g_fakePinState[LED_PIN], LOW);
+
+  wbFakeAdvanceMillis(LED_GOOD_FIX_BLINK_OFF_MS);
+  updateBlink(millis());
+  EXPECT_TRUE(ledActive);
+  EXPECT_TRUE(ledBlinkOnPhase);
+  EXPECT_EQ(ledBlinkPulsesRemaining, 2u);
+  EXPECT_EQ(g_fakePinState[LED_PIN], HIGH);
+
+  wbFakeAdvanceMillis(LED_GOOD_FIX_BLINK_ON_MS);
+  updateBlink(millis());
+  EXPECT_TRUE(ledActive);
+  EXPECT_FALSE(ledBlinkOnPhase);
+  EXPECT_EQ(ledBlinkPulsesRemaining, 1u);
+  EXPECT_EQ(g_fakePinState[LED_PIN], LOW);
+
+  wbFakeAdvanceMillis(LED_GOOD_FIX_BLINK_OFF_MS);
+  updateBlink(millis());
+  EXPECT_TRUE(ledActive);
+  EXPECT_TRUE(ledBlinkOnPhase);
+  EXPECT_EQ(ledBlinkPulsesRemaining, 1u);
+  EXPECT_EQ(g_fakePinState[LED_PIN], HIGH);
+
+  wbFakeAdvanceMillis(LED_GOOD_FIX_BLINK_ON_MS);
+  updateBlink(millis());
+  EXPECT_FALSE(ledActive);
+  EXPECT_FALSE(ledBlinkOnPhase);
+  EXPECT_EQ(ledBlinkPulsesRemaining, 0u);
+  EXPECT_EQ(g_fakePinState[LED_PIN], LOW);
 }
 
 // Full flight arc: prelaunch -> ascent -> descent -> landed, driving the bulk of

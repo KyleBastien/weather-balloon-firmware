@@ -23,6 +23,11 @@ TEST_F(CutdownTest, HasTriggeredReflectsState) {
   EXPECT_TRUE(cutdownHasTriggered());
 }
 
+TEST_F(CutdownTest, TriggerAndTimeoutConstantsMatchRequestedValues) {
+  EXPECT_FLOAT_EQ(CUTDOWN_TRIGGER_ALTITUDE_M, 30480.0F);
+  EXPECT_EQ(CUTDOWN_FALLBACK_MS, 8100000UL);
+}
+
 TEST_F(CutdownTest, SetRelayStateDrivesPinAndFlag) {
   setRelayState(true);
   EXPECT_EQ(g_fakePinState[RELAY_PIN], RELAY_ACTIVE_STATE);
@@ -91,17 +96,17 @@ TEST_F(CutdownTest, ArmOnlyFromIdle) {
 }
 
 TEST_F(CutdownTest, FireSetsStateRelayAndLandingArm) {
-  fireCutdown(5000, CUTDOWN_REASON_ALTITUDE, 30000.0F);
+  fireCutdown(5000, CUTDOWN_REASON_ALTITUDE, CUTDOWN_TRIGGER_ALTITUDE_M);
   EXPECT_EQ(cutdownState, CUTDOWN_FIRED);
   EXPECT_EQ(cutdownTriggerReason, CUTDOWN_REASON_ALTITUDE);
   EXPECT_EQ(cutdownTriggeredAt, 5000u);
-  EXPECT_FLOAT_EQ(cutdownTriggerAltitude, 30000.0F);
+  EXPECT_FLOAT_EQ(cutdownTriggerAltitude, CUTDOWN_TRIGGER_ALTITUDE_M);
   EXPECT_TRUE(relayEnergized);
   EXPECT_TRUE(landingArmed);
 }
 
 TEST_F(CutdownTest, FireIgnoredWhenAlreadyFired) {
-  fireCutdown(5000, CUTDOWN_REASON_ALTITUDE, 30000.0F);
+  fireCutdown(5000, CUTDOWN_REASON_ALTITUDE, CUTDOWN_TRIGGER_ALTITUDE_M);
   fireCutdown(6000, CUTDOWN_REASON_TIMEOUT, 10.0F);
   EXPECT_EQ(cutdownTriggerReason, CUTDOWN_REASON_ALTITUDE);
   EXPECT_EQ(cutdownTriggeredAt, 5000u);
@@ -111,7 +116,7 @@ TEST_F(CutdownTest, CompleteOnlyFromFired) {
   completeCutdown(5000);  // no-op from idle
   EXPECT_EQ(cutdownState, CUTDOWN_IDLE);
 
-  fireCutdown(5000, CUTDOWN_REASON_ALTITUDE, 30000.0F);
+  fireCutdown(5000, CUTDOWN_REASON_ALTITUDE, CUTDOWN_TRIGGER_ALTITUDE_M);
   completeCutdown(6000);
   EXPECT_EQ(cutdownState, CUTDOWN_COMPLETE);
   EXPECT_FALSE(relayEnergized);
@@ -152,7 +157,7 @@ TEST_F(CutdownTest, ControllerFiresOnFallbackTimeout) {
 }
 
 TEST_F(CutdownTest, ControllerCompletesAfterRelayWindow) {
-  fireCutdown(5000, CUTDOWN_REASON_ALTITUDE, 30000.0F);
+  fireCutdown(5000, CUTDOWN_REASON_ALTITUDE, CUTDOWN_TRIGGER_ALTITUDE_M);
   CutdownInput in = {true, false, NAN, NAN};
   updateCutdownController(5000 + CUTDOWN_RELAY_ON_MS, in);
   EXPECT_EQ(cutdownState, CUTDOWN_COMPLETE);
