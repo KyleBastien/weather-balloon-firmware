@@ -44,8 +44,12 @@ void wbResetFakes() {
 
 void wbResetFirmwareState() {
   lastLogTime = 0;
-  ledOffAtMs = 0;
   ledActive = false;
+  ledBlinkOnPhase = false;
+  ledPhaseEndsAtMs = 0;
+  ledBlinkOnDurationMs = 0;
+  ledBlinkOffDurationMs = 0;
+  ledBlinkPulsesRemaining = 0;
   rtcSynced = false;
   bmeAvailable = false;
   rtcAvailable = false;

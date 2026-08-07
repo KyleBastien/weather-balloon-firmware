@@ -1,3 +1,5 @@
+#include <cstring>
+
 #include "wb_main.h"
 
 #include "wb_state.h"
@@ -122,6 +124,8 @@ void wbLoop() {
                                          sats,
                                          hdopFresh,
                                          hdop);
+    bool okFixBlink = strcmp(fix, "OK_FIX") == 0;
+    bool goodFixBlink = strcmp(fix, "GOOD_FIX") == 0;
     bool recoveryFixReliable = locationFresh &&
                                satellitesFresh &&
                                sats >= GPS_OK_FIX_MIN_SATS &&
@@ -416,6 +420,12 @@ void wbLoop() {
     logCsvOptionalUnsignedLong(timeAgeMs, gps.date.isValid() && gps.time.isValid());
     logCsvOptionalUnsignedLong(satellitesAgeMs, gps.satellites.isValid());
     logCsvOptionalUnsignedLong(hdopAgeMs, hdopFresh, true);
-    startBlink();
+    if (goodFixBlink) {
+      startGoodFixBlink();
+    } else if (okFixBlink) {
+      startOkFixBlink();
+    } else {
+      startBlink();
+    }
   }
 }
