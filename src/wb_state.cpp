@@ -121,6 +121,12 @@ void startBlink(unsigned int duration) {
   startBlinkSequence(1, duration, 0);
 }
 
+void startOkFixBlink() {
+  startBlinkSequence(LED_OK_FIX_BLINK_COUNT,
+                     LED_OK_FIX_BLINK_ON_MS,
+                     LED_OK_FIX_BLINK_OFF_MS);
+}
+
 void startGoodFixBlink() {
   startBlinkSequence(LED_GOOD_FIX_BLINK_COUNT,
                      LED_GOOD_FIX_BLINK_ON_MS,

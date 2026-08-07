@@ -25,6 +25,9 @@ const unsigned long GPS_FRESHNESS_MS = 15000;
 const unsigned long GPS_WARMUP_MS = 2000;
 const int LED_PIN = 13;
 const unsigned int LED_SINGLE_BLINK_ON_MS = 100;
+const unsigned int LED_OK_FIX_BLINK_COUNT = 2;
+const unsigned int LED_OK_FIX_BLINK_ON_MS = 60;
+const unsigned int LED_OK_FIX_BLINK_OFF_MS = 60;
 const unsigned int LED_GOOD_FIX_BLINK_COUNT = 3;
 const unsigned int LED_GOOD_FIX_BLINK_ON_MS = 60;
 const unsigned int LED_GOOD_FIX_BLINK_OFF_MS = 60;
@@ -196,6 +199,7 @@ extern WindLayerProfile ascentWindLayers[WIND_LAYER_COUNT];
 // === Shared state helpers ===
 void resetPositionHistory();
 void startBlink(unsigned int duration = LED_SINGLE_BLINK_ON_MS);
+void startOkFixBlink();
 void startGoodFixBlink();
 void updateBlink(unsigned long nowMillis);
 

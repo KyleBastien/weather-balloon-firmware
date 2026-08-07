@@ -124,6 +124,7 @@ void wbLoop() {
                                          sats,
                                          hdopFresh,
                                          hdop);
+    bool okFixBlink = strcmp(fix, "OK_FIX") == 0;
     bool goodFixBlink = strcmp(fix, "GOOD_FIX") == 0;
     bool recoveryFixReliable = locationFresh &&
                                satellitesFresh &&
@@ -421,6 +422,8 @@ void wbLoop() {
     logCsvOptionalUnsignedLong(hdopAgeMs, hdopFresh, true);
     if (goodFixBlink) {
       startGoodFixBlink();
+    } else if (okFixBlink) {
+      startOkFixBlink();
     } else {
       startBlink();
     }

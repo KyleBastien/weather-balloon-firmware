@@ -175,12 +175,12 @@ TEST_F(SetupLoopTest, GpsTimeSyncsRtcOnce) {
   EXPECT_TRUE(rtcSynced);
 }
 
-TEST_F(SetupLoopTest, NonGoodFixWriteKeepsSingleBlinkPattern) {
+TEST_F(SetupLoopTest, DegradedFixWriteKeepsSingleBlinkPattern) {
   setBmeReading(15.0F, 50.0F, 101325.0F);
   wbSetup();
 
   wbFakeSetMillis(10000);
-  setGpsFix(45.0, -93.0, 100.0F, true, 9);
+  setGpsFix(45.0, -93.0, 100.0F, true, 3);
   wbLoop();
 
   EXPECT_TRUE(ledActive);
@@ -190,6 +190,43 @@ TEST_F(SetupLoopTest, NonGoodFixWriteKeepsSingleBlinkPattern) {
   EXPECT_EQ(g_fakePinState[LED_PIN], HIGH);
 
   wbFakeAdvanceMillis(LED_SINGLE_BLINK_ON_MS);
+  updateBlink(millis());
+  EXPECT_FALSE(ledActive);
+  EXPECT_FALSE(ledBlinkOnPhase);
+  EXPECT_EQ(ledBlinkPulsesRemaining, 0u);
+  EXPECT_EQ(g_fakePinState[LED_PIN], LOW);
+}
+
+TEST_F(SetupLoopTest, OkFixWriteUsesTwoQuickBlinks) {
+  setBmeReading(15.0F, 50.0F, 101325.0F);
+  wbSetup();
+
+  wbFakeSetMillis(10000);
+  setGpsFix(45.0, -93.0, 100.0F, true, 8);
+  wbLoop();
+
+  EXPECT_TRUE(ledActive);
+  EXPECT_TRUE(ledBlinkOnPhase);
+  EXPECT_EQ(ledBlinkPulsesRemaining, LED_OK_FIX_BLINK_COUNT);
+  EXPECT_EQ(ledBlinkOnDurationMs, LED_OK_FIX_BLINK_ON_MS);
+  EXPECT_EQ(ledBlinkOffDurationMs, LED_OK_FIX_BLINK_OFF_MS);
+  EXPECT_EQ(g_fakePinState[LED_PIN], HIGH);
+
+  wbFakeAdvanceMillis(LED_OK_FIX_BLINK_ON_MS);
+  updateBlink(millis());
+  EXPECT_TRUE(ledActive);
+  EXPECT_FALSE(ledBlinkOnPhase);
+  EXPECT_EQ(ledBlinkPulsesRemaining, 1u);
+  EXPECT_EQ(g_fakePinState[LED_PIN], LOW);
+
+  wbFakeAdvanceMillis(LED_OK_FIX_BLINK_OFF_MS);
+  updateBlink(millis());
+  EXPECT_TRUE(ledActive);
+  EXPECT_TRUE(ledBlinkOnPhase);
+  EXPECT_EQ(ledBlinkPulsesRemaining, 1u);
+  EXPECT_EQ(g_fakePinState[LED_PIN], HIGH);
+
+  wbFakeAdvanceMillis(LED_OK_FIX_BLINK_ON_MS);
   updateBlink(millis());
   EXPECT_FALSE(ledActive);
   EXPECT_FALSE(ledBlinkOnPhase);
